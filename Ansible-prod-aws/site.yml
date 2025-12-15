@@ -1,0 +1,8 @@
+- name: Production Deployment
+  hosts: tag_type_worker
+  become: yes
+  roles:
+    - nginx
+    - mysql
+    - common
+    - redis

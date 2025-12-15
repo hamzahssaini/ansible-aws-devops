@@ -1,0 +1,26 @@
+plugin: amazon.aws.aws_ec2
+
+regions:
+  - eu-west-3
+
+filters:
+  instance-state-name: running
+  #"tag:type":  worker
+  #"tag:Environment":  prod
+keyed_groups:
+  - key: tags.Environment
+    prefix: tag_Environment
+
+  - key: tags.Name
+    prefix: tag_Name
+
+  - key: tags.type
+    prefix: tag_type
+  - key:  tags.role
+    prefix: tag.role
+hostnames:
+  - private-ip-address
+
+compose:
+  ansible_host: public_ip_address
+  ansible_ssh_private_key_file: "'/home/ubuntu/keys/'+ key_name + '.pem'"

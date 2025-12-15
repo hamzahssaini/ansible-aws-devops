@@ -1,0 +1,8 @@
+.ansible/
+.aws/
+.cache/
+.local/
+.ssh/
+keys/
+*.pem
+*.zip

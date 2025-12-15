@@ -1,0 +1,17 @@
+- name: Update apt cache
+  apt:
+    update_cache: yes
+  become: true
+
+- name: Install basic packages
+  apt:
+    name:
+      - vim
+      - curl
+      - git
+    state: present
+  become: true
+
+- name: Set timezone
+  timezone:
+    name: Africa/Casablanca

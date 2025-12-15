@@ -1,0 +1,95 @@
+---
+- name: Update Terraform to 1.14.1
+  hosts: web
+  become: true
+  vars:
+    terraform_version: "1.14.1"
+    terraform_file: "terraform_{{ terraform_version }}_linux_amd64.zip"
+    terraform_url: "https://releases.hashicorp.com/terraform/{{ terraform_version }}/{{ terraform_file }}"
+    terraform_local_zip: "/tmp/{{ terraform_file }}"
+    terraform_tmp_dir: "/tmp/terraform_{{ terraform_version }}"
+    terraform_bin_path: "/usr/local/bin/terraform"
+
+  tasks:
+    - name: Ensure unzip and wget are installed
+      apt:
+        name:
+          - unzip
+          - wget
+        state: present
+        update_cache: yes
+
+    - name: Stat current terraform binary
+      stat:
+        path: "{{ terraform_bin_path }}"
+      register: terraform_stat
+
+    - name: Get current terraform version (if present)
+      command: "{{ terraform_bin_path }} version"
+      register: current_version
+      changed_when: false
+      failed_when: false
+      when: terraform_stat.stat.exists
+
+    - name: Extract installed_version using regex
+      set_fact:
+        installed_version: "{{ (current_version.stdout | default('')) | regex_search('v?([0-9]+\\.[0-9]+\\.[0-9]+)', '\\1') | default('') }}"
+      when: terraform_stat.stat.exists
+
+    - name: Decide if update is needed
+      set_fact:
+        need_update: "{{ (not terraform_stat.stat.exists) or (installed_version != terraform_version) }}"
+
+    - name: Show installed and target versions (debug)
+      debug:
+        msg:
+          - "installed_version={{ installed_version | default('none') }}"
+          - "target_version={{ terraform_version }}"
+          - "need_update={{ need_update }}"
+
+    - name: Download Terraform zip if update needed
+      get_url:
+        url: "{{ terraform_url }}"
+        dest: "{{ terraform_local_zip }}"
+        mode: '0644'
+        force: yes
+      when: need_update
+
+    - name: Ensure temp dir exists
+      file:
+        path: "{{ terraform_tmp_dir }}"
+        state: directory
+        mode: '0755'
+      when: need_update
+
+    - name: Unzip Terraform to temp dir
+      unarchive:
+        src: "{{ terraform_local_zip }}"
+        dest: "{{ terraform_tmp_dir }}"
+        remote_src: yes
+        mode: '0755'
+      when: need_update
+
+    - name: Backup existing terraform binary (if present)
+      command: mv "{{ terraform_bin_path }}" "{{ terraform_bin_path }}.bak_{{ ansible_date_time.iso8601_basic }}"
+      when: terraform_stat.stat.exists and need_update
+      ignore_errors: yes
+
+    - name: Install new terraform binary (overwrite)
+      command: install -m 0755 "{{ terraform_tmp_dir }}/terraform" "{{ terraform_bin_path }}"
+      when: need_update
+
+    - name: Clean up temp files
+      file:
+        path: "{{ terraform_tmp_dir }}"
+        state: absent
+      when: need_update
+
+    - name: Verify installed Terraform version
+      command: "{{ terraform_bin_path }} version"
+      register: terraform_version_out
+      changed_when: false
+
+    - name: Show Terraform version
+      debug:
+        var: terraform_version_out.stdout

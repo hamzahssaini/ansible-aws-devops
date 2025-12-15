@@ -1,0 +1,17 @@
+- name: Install MySQL server
+  apt:
+    name: mysql-server
+    state: present
+    update_cache: yes
+
+- name: Ensure MySQL is running
+  service:
+    name: mysql
+    state: started
+    enabled: true
+
+- name: Allow MySQL port in UFW
+  ufw:
+    rule: allow
+    port: "{{ mysql_port }}"
+    proto: tcp

@@ -1,0 +1,54 @@
+---
+- name: Install Terraform on Ubuntu
+  hosts: web
+  become: true
+  vars:
+    terraform_version: "1.6.0"
+    terraform_file: "terraform_{{ terraform_version }}_linux_amd64.zip"
+    terraform_url: "https://releases.hashicorp.com/terraform/{{ terraform_version }}/{{ terraform_file }}"
+    terraform_local_zip: "/tmp/{{ terraform_file }}"
+    terraform_bin_path: "/usr/local/bin/terraform"
+
+  tasks:
+    - name: Update apt cache
+      apt:
+        update_cache: yes
+
+    - name: Install unzip and wget
+      apt:
+        name:
+          - unzip
+          - wget
+        state: present
+        update_cache: yes
+
+    - name: Download Terraform zip (no re-download if exists)
+      get_url:
+        url: "{{ terraform_url }}"
+        dest: "{{ terraform_local_zip }}"
+        mode: '0644'
+        force: no
+
+    - name: Unzip Terraform binary to /usr/local/bin
+      unarchive:
+        src: "{{ terraform_local_zip }}"
+        dest: /usr/local/bin/
+        remote_src: yes
+        mode: '0755'
+        creates: "{{ terraform_bin_path }}"
+
+    - name: Ensure terraform binary permissions and ownership
+      file:
+        path: "{{ terraform_bin_path }}"
+        owner: root
+        group: root
+        mode: '0755'
+
+    - name: Verify Terraform version
+      command: "{{ terraform_bin_path }} version"
+      register: terraform_version_out
+      changed_when: false
+
+    - name: Show Terraform version
+      debug:
+        var: terraform_version_out.stdout
